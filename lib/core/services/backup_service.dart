@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../features/accounts/domain/models/account_model.dart';
 import '../../features/categories/domain/models/category_model.dart';
+import '../../features/statistics/domain/models/monthly_summary_model.dart';
 import '../../features/transactions/domain/models/transaction_model.dart';
 import 'hive_service.dart';
 
@@ -43,6 +44,7 @@ class BackupService {
     final transactions = HiveService.transactionsBox.values.toList();
     final accounts = HiveService.accountsBox.values.toList();
     final categories = HiveService.categoriesBox.values.toList();
+    final monthlySummaries = HiveService.monthlySummariesBox.values.toList();
     
     final settings = <String, dynamic>{};
     for (var key in HiveService.settingsBox.keys) {
@@ -55,6 +57,7 @@ class BackupService {
       'transactions': transactions.map((t) => t.toJson()).toList(),
       'accounts': accounts.map((a) => a.toJson()).toList(),
       'categories': categories.map((c) => c.toJson()).toList(),
+      'monthlySummaries': monthlySummaries.map((s) => s.toJson()).toList(),
       'settings': settings,
     };
 
@@ -111,6 +114,20 @@ class BackupService {
         transactionsMap[transaction.id] = transaction;
       }
       await HiveService.transactionsBox.putAll(transactionsMap);
+    }
+
+    // Restore monthly summaries when present (preserve existing for older backups)
+    if (backupData['monthlySummaries'] != null) {
+      await HiveService.monthlySummariesBox.clear();
+      final summariesList = (backupData['monthlySummaries'] as List);
+      final Map<String, MonthlySummaryModel> summariesMap = {};
+      for (var item in summariesList) {
+        final summary = MonthlySummaryModel.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+        summariesMap[summary.id] = summary;
+      }
+      await HiveService.monthlySummariesBox.putAll(summariesMap);
     }
 
     // Restore settings
